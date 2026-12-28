@@ -67,7 +67,7 @@ def get_naptan_station(cache=True):
 def get_attribute_model():
     """get_attribute_mode: read and scrub ORR station attribute data"""
     df = pd.read_excel(
-        "data/table-6329-station-attributes-for-all-mainline-stations.ods",
+        "data/table-6329-station-attributes-for-all-mainline-stations-20260431.ods",
         # "data/station-attributes-for-all-mainline-stations.xlsx",
         header=3,
         sheet_name="6329_station_attributes",
@@ -163,7 +163,7 @@ def get_missing(name, df, column):
 def get_odm_model():
     """get_odm_model: combine all ODM data for years 2018-2023"""
     data = []
-    for year in range(18, 25):
+    for year in range(18, 26):
         data.append(read_odm_model(year))
     r = pd.concat(data).reset_index(drop=True)
     r["FinancialYear"] = r["FinancialYear"].replace(1920, 20192020)
@@ -189,6 +189,8 @@ def get_missing_crs(odm_station, corpus):
     crs_lookup = {"690900": "AGR"}
     r = odm_station.copy()
     missing = r[r["CRS"].isna()]
+    if missing.empty:
+        return r
     missing = get_missing(missing["Name"], corpus, "NLCDESC")
     r.loc[missing.index, "CRS"] = missing["3ALPHA"]
     missing = r[r["CRS"].isna()]
@@ -259,7 +261,7 @@ def get_odm_station(naptan_station, corpus_model, orr_station, odm_model):
     s.columns = s.columns.astype(str)
     r = r.set_index("NLC", drop=False)
     r[s.columns] = s
-    return r.fillna("")
+    return r
 
 
 def update_odm_model(odm_model, odm_station):
@@ -325,6 +327,7 @@ def main():
     odm_station = get_odm_station(naptan_station, corpus_model, orr_station, odm_model)
     odm_model = update_odm_model(odm_model, odm_station)
     odm_model = scrub_odm_model(odm_model)
+    odm_model = odm_model.sort_index()
     # write_dataframe(naptan_station, OUTPATH, layer="naptan")
     # write_dataframe(odm_station, OUTPATH, layer="odm_station")
     naptan_station.to_parquet(OUTNAPTAN, compression="gzip")

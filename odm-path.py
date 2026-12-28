@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 
 """odm-path: use ORR financial year passenger ticket data calculate station and aggregated flow"""
+
 import datetime as dt
 import os
 from calendar import isleap
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from itertools import pairwise, starmap
 from multiprocessing import Manager
@@ -43,9 +45,8 @@ def snap_point_line(point, line):
     """snap_point_line:"""
     s = get_geo_series(point)
     m = get_geo_series(line)
-
     i, j = m.sindex.nearest(s)
-    p, _ = nearest_points(m.iloc[j].values, s.iloc[i].values)
+    p, _ = nearest_points(m.iloc[j][0], s.iloc[i][0])
     r = gp.GeoSeries(p, crs=CRS).drop_duplicates()
     return r.reset_index(drop=True)
 
@@ -149,7 +150,11 @@ def split_network(nx_model, nx_point):
     line = get_geo_series(nx_model).rename_axis("line_id").reset_index()
     point = get_geo_series(nx_point)
     i, j = line.sindex.nearest(point)
-    p, _ = nearest_points(line["geometry"].iloc[j].values, point.iloc[i].values)
+    # p, _ = nearest_points(line["geometry"].iloc[j].values, point.iloc[i].values)
+    p = starmap(
+        nearest_points, zip(line["geometry"].iloc[j].values, point.iloc[i].values)
+    )
+    p, _ = np.asarray([*np.fromiter(p, dtype=tuple)]).T
     p = np.unique(get_coordinates(p), axis=0)
     p = gp.points_from_xy(*p.T)
     i, j = line.sindex.query(p, predicate="dwithin", distance=0.1)
@@ -173,16 +178,21 @@ def get_ryde_portsmouth_wightlink(network_model):
     tag = {"name": "Wightlink: Ryde - Portsmouth Fastcat (passenger)"}
     ferry = ox.features.features_from_place("Portsmouth", tags=tag).reset_index()
     r = ferry["geometry"].to_crs(CRS).reset_index(drop=True)
-    i, _ = STRtree(r).query(network_model["geometry"], predicate="dwithin", distance=85)
-    point = nearest_points(r.values, network_model["geometry"].iloc[i].values)
-    s = gp.GeoSeries([LineString(k) for k in zip(*point)], crs=CRS)
+    i, j = STRtree(r).query(network_model["geometry"], predicate="dwithin", distance=85)
+    point = starmap(
+        nearest_points, zip(r.values[j], network_model["geometry"].iloc[i].values)
+    )
+    s = gp.GeoSeries(map(LineString, point), crs=CRS)
+    # point = nearest_points(r.values[j], network_model["geometry"].iloc[i].values)
+    # s = gp.GeoSeries([LineString(k) for k in zip(*point)], crs=CRS)
+
     r = pd.concat([r, s]).reset_index(drop=True).to_frame("geometry")
     column = ["ASSET_ID", "ELR", "TRACK_ID", "OWNER"]
     r[column] = "\t\t\tNETWORK RAIL:0%,THIRD PARTY:100%,UNCLASSIFIED:0%".split("\t")
     column = ["START", "END", "VERSION"]
     r[column] = 0.0, 0.0, 1.00
     r["EXTRACTED"] = dt.datetime.today().date()
-    r.loc[ferry.index, "ASSET_ID"] = ferry["id"]
+    r.loc[ferry.index, "ASSET_ID"] = ferry["id"].astype(str)
     return r
 
 
@@ -254,7 +264,8 @@ def set_simple_model(active_station, rhye_fix=True):
 def get_odm_model():
     """get_odm_model: read odm_model generated using ORR and other data"""
     filepath = "work/odm-model.parquet.gz"
-    return pd.read_parquet(filepath)
+    r = pd.read_parquet(filepath)
+    return r.drop_duplicates(["o_nlc", "d_nlc"])
 
 
 def get_station():
@@ -288,7 +299,7 @@ def set_distance_model(odm_model, nx_list, node, d):
     """
     column = (
         """o_CRS,d_CRS,20182019,20192020,20202021,20212022,20222023,20232024,20242025,"""
-        """o_name,o_region,d_name,d_region,o_nlc,d_nlc,crow-km,distance-km"""
+        """20252026,o_name,o_region,d_name,d_region,o_nlc,d_nlc,crow-km,distance-km"""
     ).split(",")
     try:
         r = pd.read_parquet(OUTDISTANCE)
@@ -306,7 +317,7 @@ def set_point_model(odm_model, node):
     """set_point_model:"""
     column = (
         """node,length,source_CRS,source_NLC,geometry,20182019,20192020,20202021,20212022,"""
-        """20222023,20232024,20242025"""
+        """20222023,20232024,20242025,20252026"""
     ).split(",")
     r = odm_model[odm_model["o_CRS"] == odm_model["d_CRS"]].copy()
     node_map = node.set_index("CRS")[["node", "geometry"]]
@@ -365,7 +376,9 @@ def get_crs_edge_distance(d, node, nx_list):
     ix = np.asarray(np.meshgrid(nx_list, nx_list)).T.reshape(-1, 2)
     r = pd.Series(r, index=pd.MultiIndex.from_arrays(ix.T))
     node_map = node.set_index("node").loc[nx_list, "CRS"]
-    r.index = pd.MultiIndex.from_arrays(node_map[ix.ravel()].values.reshape(-1, 2).T)
+    r.index = pd.MultiIndex.from_arrays(
+        node_map[ix.ravel()].to_numpy().reshape(-1, 2).T
+    )
     return r
 
 
@@ -521,7 +534,7 @@ def crs_model(source, ns):
     r = source_cs_path(source, ns.nx_csr, ns.nx_list)
     r["o_NLC"] = ns.node.loc[r["source"], "NLC"].values
     r["d_NLC"] = ns.node.loc[r["target"], "NLC"].values
-    r = r.set_index(["o_NLC", "d_NLC"])
+    # r = r.set_index(["o_NLC", "d_NLC"])
     r["path"] = r["path"].map(pairwise).map(list)
     r[financial_year] = 0
     ix = r.index.intersection(ns.journey_model.index)
@@ -552,7 +565,15 @@ def initialize_model(namespace):
     set_point_model(odm_model, node)
     journey = edge.set_index(["source", "target"]).copy()
     journey[financial_year] = 0
-    journey_model = odm_model.set_index(["o_nlc", "d_nlc"])[financial_year]
+    nlc_lookup = node.set_index("NLC")["node"]
+    ix = (
+        nlc_lookup[odm_model[["o_nlc", "d_nlc"]].to_numpy().ravel()]
+        .to_numpy()
+        .reshape(-1, 2)
+        .T
+    )
+    ix = pd.MultiIndex.from_arrays(ix, names=["from", "to"])
+    journey_model = odm_model.set_index(ix)[financial_year].sort_index()
     namespace.nx_csr = nx_csr
     namespace.nx_list = nx_list
     namespace.node = node
@@ -570,9 +591,11 @@ def main():
     nthread = os.cpu_count() - 1
     chunksize = int(np.ceil(len(nx_list) / nthread))
     set_crs_model = partial(crs_model, ns=ns)
-    with Pool(processes=nthread) as pool:
-        r = pool.imap_unordered(set_crs_model, nx_list, chunksize)
-        s = pd.concat(r)[financial_year]
+    with ThreadPoolExecutor(max_workers=nthread) as executor:
+        data = []
+        for r in executor.map(set_crs_model, nx_list, buffersize=chunksize):
+            data.append(r)
+    s = pd.concat(data)[financial_year]
     s = s.groupby(level=[0, 1]).sum()
     ix = s.index.intersection(journey.index)
     journey.loc[ix, financial_year] = s

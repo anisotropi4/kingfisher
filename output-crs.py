@@ -2,16 +2,17 @@
 """output-crs: generate per station PNG files"""
 
 import os
-from functools import partial
-from multiprocessing import Pool, Process
 
 import geopandas as gp
+import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from pyogrio.errors import DataLayerError, DataSourceError
 from shapely import unary_union
 from shapely.geometry import Polygon
+
+matplotlib.use("agg")
 
 pd.set_option("display.max_columns", None)
 CRS = "EPSG:27700"
@@ -138,15 +139,8 @@ def main():
     mainland = gp.read_file("data/ine.gpkg", layer="mainland")
     nx_model = gp.read_file("work/odm-path.gpkg", layer="simple_edge")
     nx_model = nx_model.set_index(["source", "target"]).sort_index()
-    nthread = os.cpu_count() - 1
     filelist = sorted(os.listdir("output"))
-    chunksize = int(np.ceil(len(filelist) / nthread))
-    with Pool(processes=nthread) as pool:
-        r = pool.imap_unordered(write_image, filelist, chunksize)
-        _ = list(r)
-        # output_image = partial(write_image, image="vector")
-        # r = pool.imap_unordered(output_image, filelist, chunksize)
-        # _ = list(r)
+    _ = list(map(write_image, filelist))
 
 
 if __name__ == "__main__":
