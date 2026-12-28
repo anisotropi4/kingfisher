@@ -45,7 +45,7 @@ fi
 
 echo process image and markdown files
 if [ ! -s station-update.md ]; then
-    ./output-crs.py
+    ./output-crs2.py
     for i in {A..Z}
     do    
 	./create-gif.sh ${i}
