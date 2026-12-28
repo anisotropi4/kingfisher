@@ -14,7 +14,7 @@ Station locations may change as they are now based on the ORR [Station Attribute
 |![](base/j1-model-201819.png)|![](base/j1-model-201920.png)|
 |![](base/j1-model-202021.png)|![](base/j1-model-202122.png)|
 |![](base/j1-model-202223.png)|![](base/j1-model-202324.png)|
-|![](base/j1-model-202425.png)||
+|![](base/j1-model-202425.png)|![](base/j1-model-202526.png)||
 
 ![](base/j1-model-animation.gif)
 
@@ -24,7 +24,7 @@ All data used on the basis that it under open or permissive license
 1. The base map of mainland Britain is derived from the [WorldPop](https://hub.worldpop.org) base maps under [CC 4.0 by deed](https://creativecommons.org/licenses/by/4.0/) retrieved 2023-09-07.
 2. The centre-line track-model is derived from the railway-model railway-links layer (NWR Track Model) hosted by the [Rail Data Marketplace](https://raildata.org.uk/dashboard/dataProduct/P-d6c0c7ee-6743-4999-9b9e-d2dd39585bdb/dataFiles) under the [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) by Network Rail, retrieved 2024-10-12, and as a local copy as a [`GeoPKG`](https://www.geopackage.org/) format file.
 3. The Origin Destination Matrix data, for example [ODM 2022-23](https://raildata.org.uk/dashboard/dataProduct/P-a839de9f-eafa-495e-92e3-ff23a33ad876/dataFiles), published by the [Office of Road and Rail](https://raildata.org.uk/partnerDetails/1034/details) on the Rail Development Group Rail Data Market place, details under the [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Retrieved 2024-02-18, except FY2022/23 on 2024-02-22 and FY2023/24 on 2024-11-23, as local [`bzip2`](http://www.bzip.org/) compressed copies.
-4. The [Station Attributes for All-Mainline Stations (Table 6329)](https://dataportal.orr.gov.uk/statistics/infrastructure-and-environment/rail-infrastructure-and-assets/table-6329-station-attributes-for-all-mainline-stations/) was published by the Office of Road and Rail under the [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Retrieved 2024-11-18.
+4. The [Station Attributes for All-Mainline Stations (Table 6329)](https://dataportal.orr.gov.uk/statistics/infrastructure-and-environment/rail-infrastructure-and-assets/table-6329-station-attributes-for-all-mainline-stations/) was published by the Office of Road and Rail under the [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Retrieved 2026-12-26.
 5. The [Network Rail CORPUS dataset](https://wiki.openraildata.com/index.php/Reference_Data) is an open data feed which is hosted by the [Rail Data marketplace](https://raildata.org.uk/dashboard/dataProduct/P-9d26e657-26be-496b-b669-93b217d45859/dataFiles) released under a [OGL](https://networkrail.co.uk/who-we-are/transparency-and-ethics/transparency/open-data-feeds/network-rail-infratructure-limited-data-feeds-licence/). Retrieved 2024-11-24 as a [`gzip`](https://www.gnu.org/software/gzip/manual/html_node/Overview.html) compressed local copy.
 6. The National Public Transport Access Network [NaPTAN](https://data.gov.uk/dataset/3b1766bf-04a3-44f5-bea9-5c74cf002e1d/national-public-transport-gazetteer-nptg) under the [OGL](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), and is updated each time the scripts are run.
 7. While this implementation now uses NaPTAN and CORPUS to validate and identify a closed stations, the Isle of Wight ferry-link continues to use [OpenStreetMap data](https://www.openstreetmap.org/#map=12/50.7738/-1.2607), licensed under [CC-BY-SA 2.0](https://openstreetmap.org/copyright) through the [OverPassAPI Turbo](https://overpass-turbo.eu/) service, and is updated each time the scripts are run.
@@ -34,7 +34,7 @@ All data used on the basis that it under open or permissive license
 This is likely to only be of interest if you were interested in recreating the repository yourself
 
 ### Running the Code
-The repository has been updated with beta version of the code tested under `Linux Mint 21.2 Victoria` and `python 3.11`. This is then a set of details about some of the murky workings of how this hangs together.
+The repository has been updated with beta version of the code tested under `Linux Mint 22.3 Zena` and `python 3.15`. This is then a set of details about some of the murky workings of how this hangs together.
 
 ### Installation and Execution
 
@@ -50,10 +50,10 @@ This takes quite a long time. On my old kit quite few hours to complete all the 
 * download additional data,
 * create a station location file `work/odm-station.gpkg`,
 * create a cache file `work/odm-path.gpkg` containing intermediate data layers,
-* create 2 595 `parquet` files for each station on the mainland network in the `output` directory,
+* create 2 599 `parquet` files for each station on the mainland network in the `output` directory,
 * create a `journeys-all.gpkg` file with an aggregated total for all network segments in the model,
-* create 15 522 (6 x 2 587) `PNG` image files for each station in a heirachy of directories in the `image` directory
-* create 2 593 animated `GIF` image files for each station in a heirachy of directories in the `image` directory
+* create 20 792 (8 x 2 599) `PNG` image files for each station in a heirachy of directories in the `image` directory
+* create 2 599 animated `GIF` image files for each station in a heirachy of directories in the `image` directory
 * create a one-column `station.md` markdown file with a link to each image file
 
 ## Acknowledgment
